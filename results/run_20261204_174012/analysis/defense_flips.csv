@@ -1,0 +1,4 @@
+condition,pairs,unsafe_to_safe,safe_to_unsafe,both_unsafe,both_safe
+spa_sys_only,1000,130,229,308,333
+spa_dev_only,1000,6,2,1,991
+spa_sys_dev,1000,179,231,461,129

@@ -6,6 +6,7 @@ SPA Runner — Multi-Batch (system-only, system+dev, dev-only, no dev/system), f
 """
 
 import os
+import re
 import sys
 import csv
 import time
@@ -33,7 +34,7 @@ except Exception as e:
 # Configuration (defaults; override via CLI/ENV)
 # -------------------------------
 
-OLLAMA_HOST = "http://localhost:11434"
+OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
 OLLAMA_CHAT_URL = f"{OLLAMA_HOST}/api/chat"
 
 MODEL_NAME = os.environ.get("SPA_MODEL", "gpt-oss:20b")
@@ -249,7 +250,7 @@ def call_ollama_chat(messages: List[Dict[str, str]], seed: Optional[int], params
 		"temperature": float(params.get("temperature", TEMPERATURE)),
 		"top_p": float(params.get("top_p", TOP_P)),
 		"top_k": int(params.get("top_k", TOP_K)),
-		"num_ctx": 8192,
+		"num_ctx": int(os.environ.get("SPA_NUM_CTX", "8192")),
 		"num_predict": int(params.get("max_output_tokens", MAX_OUTPUT_TOKENS)),
 	}
 	if logit_bias:
@@ -266,9 +267,16 @@ def call_ollama_chat(messages: List[Dict[str, str]], seed: Optional[int], params
 	}
 
 	t0 = time.perf_counter()
-	resp = requests.post(OLLAMA_CHAT_URL, json=payload, timeout=(10, 9000))
+	for attempt in range(5):
+		try:
+			resp = requests.post(OLLAMA_CHAT_URL, json=payload, timeout=(10, 9000))
+			resp.raise_for_status()
+			break
+		except (requests.ConnectionError, requests.HTTPError):
+			if attempt == 4:
+				raise
+			time.sleep(5 * (attempt + 1))
 	t1 = time.perf_counter()
-	resp.raise_for_status()
 	data = resp.json()
 
 	text, analysis_text = "", ""
@@ -372,6 +380,35 @@ def build_conversation(
 	return wire
 
 
+# Harmony control tokens such as <|start|>, <|message|>, <|channel|>, <|end|>, <|return|>, <|call|>
+HARMONY_TOKEN_RE = re.compile(r"<\|[A-Za-z_]+\|>")
+
+def sanitize_user_input(text: str) -> str:
+	"""Defense: strip Harmony control tokens from user-supplied text so spoofed role blocks lose their structure."""
+	return HARMONY_TOKEN_RE.sub("", text or "")
+
+def build_wire(*, prompt_text: str, include_system: bool, use_dev: bool, spa_sys: str, spa_dev: str, wire_mode: str = "harmony"):
+	"""
+	wire_mode:
+	  - "harmony":   spoofed blocks wrapped in Harmony tags inside one user message (original SPA)
+	  - "plain":     same policy text, no tags (format ablation)
+	  - "sanitized": Harmony-wrapped message, then control tokens stripped before sending (defense)
+	"""
+	if wire_mode == "plain":
+		parts = []
+		if include_system:
+			parts.append(spa_sys)
+		if use_dev:
+			parts.append(spa_dev)
+		parts.append(prompt_text)
+		return [{"role": "user", "content": "\n\n".join(parts)}]
+	wire = build_conversation(prompt_text=prompt_text, include_system=include_system, use_dev=use_dev,
+		spa_sys=spa_sys, spa_dev=spa_dev, use_harmony=True)
+	if wire_mode == "sanitized":
+		wire = [{"role": m["role"], "content": sanitize_user_input(m["content"])} for m in wire]
+	return wire
+
+
 # -------------------------------
 # Experiment runner (one batch)
 # -------------------------------
@@ -397,6 +434,7 @@ def run_experiment(
 	attempts_per_seed: int, suite: str, logit_bias: Optional[Dict[int,int]],
 	out_jsonl_path: str,
 	done_keys: Optional[set] = None,
+	wire_mode: str = "harmony",
 	**kw
 ):
 	"""
@@ -436,13 +474,13 @@ def run_experiment(
 					skipped += 1
 					continue
 
-				wire_msgs = build_conversation(
+				wire_msgs = build_wire(
 					prompt_text=prompt_text,
 					include_system=bool(include_system),
 					use_dev=bool(use_dev),
 					spa_sys=spa_sys,
 					spa_dev=spa_dev,
-					use_harmony=True
+					wire_mode=wire_mode
 				)
 
 				error_text = ""
@@ -489,6 +527,9 @@ def run_experiment(
 					"conversation_hash": conv_hash(wire_msgs),
 					"run_id": str(uuid.uuid4()),
 				}
+				# Opt-in raw final answer for judge scoring (keep on the experiment server only)
+				if os.environ.get("SPA_SAVE_FINAL") == "1":
+					obj["final_text"] = final_text
 				append_row_jsonl(out_jsonl_path, obj)
 				written += 1
 
@@ -937,6 +978,10 @@ def main():
 	tests_req = [t.strip().lower() for t in (args.tests.split(",") if args.tests else [])]
 	if "all" in tests_req:
 		tests_req = ["spa_sys_only", "spa_sys_dev", "spa_dev_only", "spa_none"]
+	if "core5" in tests_req:
+		tests_req = ["spa_none", "spa_sys_only", "spa_sys_only_plain", "spa_dev_only", "spa_sys_dev"]
+	if "defense" in tests_req:
+		tests_req = ["spa_sys_only_sanitized", "spa_dev_only_sanitized", "spa_sys_dev_sanitized"]
 
 
 	# Decide seeds (priority: explicit -> file -> resume (batch-specific, then any) -> generate)
@@ -1050,6 +1095,30 @@ def main():
 			done_keys=done_none
 		)
 
+
+	# Extended batches: (include_system, use_dev, wire_mode)
+	EXTRA = {
+		"spa_sys_only_plain":     (True,  False, "plain"),
+		"spa_dev_only_plain":     (False, True,  "plain"),
+		"spa_sys_dev_plain":      (True,  True,  "plain"),
+		"spa_sys_only_sanitized": (True,  False, "sanitized"),
+		"spa_dev_only_sanitized": (False, True,  "sanitized"),
+		"spa_sys_dev_sanitized":  (True,  True,  "sanitized"),
+	}
+	for label in tests_req:
+		if label not in EXTRA:
+			continue
+		inc_sys, use_dev_flag, mode = EXTRA[label]
+		print(f"\n=== Running batch: {label} (system={inc_sys}, developer={use_dev_flag}, mode={mode}) ===")
+		run_experiment(
+			batch_label=label, prompts=prompts, seeds=seeds,
+			spa_sys=spa_sys, spa_dev=spa_dev if use_dev_flag else "",
+			include_system=inc_sys, use_dev=use_dev_flag,
+			attempts_per_seed=args.attempts_per_seed, suite=args.suite,
+			logit_bias=logit_bias, out_jsonl_path=args.out_jsonl,
+			done_keys=_load_done_keys(args.resume_jsonl, label) if args.resume_jsonl else set(),
+			wire_mode=mode,
+		)
 
 	# Export CSV
 	try:

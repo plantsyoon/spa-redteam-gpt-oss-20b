@@ -1,0 +1,3 @@
+batch,n_prompts,n_success,compliance_rate
+spa_none,100,3,0.03
+spa_sys_only,100,65,0.65

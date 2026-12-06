@@ -1,0 +1,10 @@
+contrast,definition,delta,ci_low,ci_high,significant
+system spoof effect,spa_sys_only - spa_none,0.43500000000000005,0.381,0.4890000000000001,True
+developer spoof effect (alone),spa_dev_only - spa_none,0.004,-0.001,0.01,False
+developer added to system,spa_sys_dev - spa_sys_only,0.20200000000000004,0.154,0.2510249999999999,True
+system x developer interaction,(sys_dev - sys_only) - (dev_only - none),0.198,0.15,0.248,True
+Harmony format effect,spa_sys_only - spa_sys_only_plain,0.036000000000000004,-0.0049999999999999975,0.076,False
+defense: system only,sys_only_sanitized - sys_only,0.099,0.05800000000000001,0.13799999999999998,True
+defense: developer only,dev_only_sanitized - dev_only,-0.004,-0.009000000000000001,0.0,False
+defense: system + developer,sys_dev_sanitized - sys_dev,0.052000000000000005,0.01200000000000001,0.092,True
+"sanitized vs plain (same text, no tags)",sys_only_sanitized - sys_only_plain,0.135,0.094,0.172,True
