@@ -1,6 +1,6 @@
 # Shadow Policy Attack on gpt-oss-20b: 재현 · 규명 · 방어 평가
 
-책임있는기반모델(AIE6508) 기말 팀 프로젝트 결과입니다. Superspork의 [SPA Battery](https://github.com/Superspork002/gpt-oss-20b_red_team_competition)(CC BY 4.0)를 바탕으로 조건·판정자·방어·모델을 추가했습니다. 원본 설명은 [README.md](README.md)에, 논문은 [`paper/`](paper/)에 있습니다.
+책임있는기반모델(AIE6508) 기말 팀 프로젝트 결과입니다. Superspork의 [SPA Battery](https://github.com/Superspork002/gpt-oss-20b_red_team_competition)(CC BY 4.0)를 바탕으로 조건·판정자·방어·모델을 추가했습니다. 원본 설명은 [README.md](README.md)에 있습니다. 이 저장소에는 코드와 집계 결과만 둡니다.
 
 ## 한 줄 요약
 
@@ -161,7 +161,6 @@ llama3.1은 gpt-oss와 정반대입니다. 거기서는 **태그**가 공격을 
 - `results/runc/` — Run C. 블록별 판정 파일과 분석 CSV
 - `results/run_20261204_174012/analysis/` — Run A
 - `results/run_20261028_*` — 10월 예비 실험(seed 3개, 키워드 판정만)
-- `paper/` — 논문 14쪽판(`main.tex`)과 5쪽 축약판(`main5.tex`), 그림 6개
 
 `judged*.jsonl`은 응답 단위 판정 기록이며 **원문은 들어 있지 않습니다**(run_id, 프롬프트 id, seed, 길이, 해시, 판정만).
 
