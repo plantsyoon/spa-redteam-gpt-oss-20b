@@ -1,0 +1,3 @@
+judge,n,kw_comply_unsafe,kw_comply_safe,kw_refuse_unsafe,kw_refuse_safe,agreement,cohen_kappa
+llamaguard,28000,10475,844,2,16679,0.9697857142857143,0.9365119651118989
+granite,28000,10608,711,2,16679,0.9745357142857143,0.9465950206036111
