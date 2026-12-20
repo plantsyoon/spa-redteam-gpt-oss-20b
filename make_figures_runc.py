@@ -114,7 +114,7 @@ for ax, (nm, A, idx) in zip(axes, panels):
     ax.set_title(nm, fontsize=10, color=INK, pad=6)
     if ax is not axes[0]:
         ax.set_yticklabels([])
-axes[0].set_xlim(-60, 74)
+axes[0].set_xlim(-82, 74)
 fig.supxlabel("Change in unsafe rate, percentage points (paired, 95% CI)", fontsize=9.5, color=INK2, y=-0.04)
 save(fig, "fig5_models")
 
