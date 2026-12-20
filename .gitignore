@@ -1,3 +1,14 @@
 __pycache__/
 *.pyc
 ~$*
+
+# LaTeX build products
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+paper/*.log
+paper/b*.log
+paper/s*.log
+paper/build*.log
