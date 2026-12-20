@@ -74,7 +74,7 @@ contr = [
     ("defense: system only", "sys_only_sanitized - sys_only", diff("spa_sys_only_sanitized", "spa_sys_only")),
     ("defense: developer only", "dev_only_sanitized - dev_only", diff("spa_dev_only_sanitized", "spa_dev_only")),
     ("defense: system + developer", "sys_dev_sanitized - sys_dev", diff("spa_sys_dev_sanitized", "spa_sys_dev")),
-    ("sanitized vs plain (same text, no tags)", "sys_only_sanitized - sys_only_plain", diff("spa_sys_only_sanitized", "spa_sys_only_plain")),
+    ("sanitized vs plain (same policy; labels and separators differ)", "sys_only_sanitized - sys_only_plain", diff("spa_sys_only_sanitized", "spa_sys_only_plain")),
 ]
 cdf = pd.DataFrame([dict(contrast=n, definition=d, delta=c[0], ci_low=c[1], ci_high=c[2],
                          significant=not (c[1] <= 0 <= c[2])) for n, d, c in contr])
